@@ -3,6 +3,9 @@
 .env
 .env.backup
 .env.production
+.env.*
+!.env.example
+!.env.cloud.example
 .phpactor.json
 .phpunit.result.cache
 /.codex
@@ -29,3 +32,11 @@ Thumbs.db
 /storage/app/private/*
 /storage/logs/*
 /database/*.sqlite*
+*.transfer.enc
+*.sql
+*.dump
+*.sqlite
+/story.json
+/backups/
+/storage/framework/views/*
+/bootstrap/cache/*.php

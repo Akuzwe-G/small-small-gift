@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Support\StoryContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Tests\StoryFixture;
 use Tests\TestCase;
 
 class GiftAccessTest extends TestCase
@@ -16,13 +18,15 @@ class GiftAccessTest extends TestCase
         parent::setUp();
         config(['gift.emails' => ['sender@example.com', 'recipient@example.com'], 'gift.send_mail' => true]);
         Mail::fake();
+        app(StoryContent::class)->store(StoryFixture::json());
+        $this->withoutVite();
     }
 
     public function test_guests_only_see_the_gate_and_cannot_fetch_private_files(): void
     {
-        $this->get('/')->assertOk()->assertSee('reserved for two people')->assertDontSee('Bill')->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        $this->get('/')->assertOk()->assertSee('reserved for two people')->assertDontSee('Confidential fixture')->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         $this->get('/gift')->assertRedirect('/');
-        foreach (['/memories/7', '/letter', '/story.json', '/storage/story.json', '/register'] as $path) {
+        foreach (['/memories/7', '/letter', '/story.json', '/storage/story.json', '/storage/app/private/story.json', '/story.transfer.enc', '/private-stories/1', '/register'] as $path) {
             $this->assertContains($this->get($path)->status(), [403, 404]);
         }
     }
@@ -75,7 +79,7 @@ class GiftAccessTest extends TestCase
     {
         $response = $this->withSession(['gift_email' => 'recipient@example.com'])->get('/gift');
         $response->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        $story = json_decode(file_get_contents(storage_path('app/private/story.json')), true, flags: JSON_THROW_ON_ERROR);
+        $story = StoryFixture::data();
         $this->assertCount(16, $story['memories']);
         foreach ($story['memories'] as $memory) {
             $response->assertSee($memory['title']);
@@ -83,7 +87,6 @@ class GiftAccessTest extends TestCase
         foreach ($story['letter'] as $paragraph) {
             $response->assertSee($paragraph);
         }
-        $response->assertSee('May no one tell you it’s not simple , it is simple , Go for it Gisele');
     }
 
     public function test_login_requests_are_rate_limited(): void
