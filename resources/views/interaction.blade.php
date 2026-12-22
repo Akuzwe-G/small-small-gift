@@ -1,4 +1,4 @@
-<div class="interaction" x-data="{ revealed: false, choice: '', tasks: [], travelling: false }">
+<div class="interaction interaction-{{ $id }}" @if($id !== 11) data-interactive @pointerdown="engage()" @endif x-data="{ revealed: false, choice: '', tasks: [], travelling: false }">
 @switch($id)
 @case(1)<h3>{{ $story['copy']['text_061'] }}</h3>@foreach($story['lists']['tasks'] as $task)<label class="check"><input type="checkbox"> {{ $task }}</label>@endforeach @break
 @case(3)<h3>{{ $story['copy']['text_062'] }}</h3><button @click="choice = @js($story['copy']['text_059'])">{{ $story['copy']['text_063'] }}</button><button @click="choice = @js($story['copy']['text_060'])">{{ $story['copy']['text_064'] }}</button><p role="status" x-text="choice"></p>@break

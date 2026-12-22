@@ -2,7 +2,7 @@
 
 A private Laravel 13 / Blade / Tailwind 4 / Alpine 3 storybook. Local development uses SQLite. Production uses managed PostgreSQL or MySQL. The complete story, private illustration SVGs and personal interface copy are stored together in an application-encrypted database record. The existing writing and visual design are preserved.
 
-Nothing has been deployed and login email delivery remains disabled.
+The deployed production application is managed separately. The cinematic redesign described below is prepared locally; it has not been deployed and no mail has been sent while developing it.
 
 ## Local setup
 
@@ -33,7 +33,80 @@ On a deployment or replica change, content, sessions, login tokens and rate limi
 
 Both addresses come exclusively from `GIFT_SENDER_EMAIL` and `GIFT_RECIPIENT_EMAIL`. Every private request rechecks the current allowlist. Links expire after fifteen minutes, are stored as hashes, and are consumed atomically by a CSRF-protected confirmation POST. GET requests do not consume links. Sessions rotate at login and are invalidated on logout. Login requests are rate limited. All application responses carry no-store and noindex headers; private responses must never be cached at the CDN.
 
-Progress, games, optional local synthesized sound and all original interactions remain unchanged. Joke interactions create no agreements, notifications or persistent records.
+The cinematic player has an opening, sixteen individually composed memories, an assessment, the complete letter and a closing scene. Reading durations depend on the rendered word count and mood; quiet memories get slower pacing. Long scenes gently move through their text and cannot advance until the final paragraph has been visible for at least 3.5 seconds. Hold any non-interactive reading area to pause; release to resume. The explicit pause control and Space key provide another way to linger. Manual scrolling, game interactions, inactive tabs and the chapter dialog pause progression. After an interaction, choose Resume when ready. Arrow keys and the chapter browser support manual navigation. The final letter never advances automatically: open it, read it at your own pace and choose Finish the gift. Reduced-motion mode starts with automatic playback paused and removes animation and parallax; the reader may explicitly resume the timer.
+
+All original memories, letter paragraphs, game responses, assessment text and joke interactions are preserved. Joke interactions create no agreements, notifications or persistent records. Optional ambient tones and soft interaction sounds are synthesized locally and stay off until the reader enables sound. Background audio is suspended when the tab loses visibility or focus. No external media or font services are used.
+
+## Cinematic redesign and private artwork update
+
+Each memory has its own layout: delivery desk, project timeline, split debate, open notebook, idea constellation, lunch receipt, intimate butterfly scene, travel journal, birthday vignette, unadorned typography, airmail postcard, greenhouse, subscription ledger, product workbench, construction scene and night-time trust scene. The original character identities are retained, with new poses, expressions, outfits, environments and animated layers in all sixteen SVGs. Generic animation code and styling live in source; the personal illustration paths and all writing remain in encrypted content.
+
+The new private source is `storage/app/private/story.cinematic.json`. It has already been validated and imported into the **local SQLite database only**. The original `story.json`, existing exported package, production database, SMTP settings, allowlist and APP_KEY are untouched. Keep both private sources and encrypted backups outside Git. The illustration preparation script is also private and ignored; do not force-add it to Git or public assets.
+
+The schema remains version 1. The optional `artwork_revision: 2` marker is informational, and the artwork uses only the SVG elements and attributes already accepted by the importer. New code works with the currently deployed story and its original illustrations. There is no database migration or key rotation for this redesign.
+
+After approving the local redesign, deploy the sanitized code with the existing Cloud build/deploy configuration. Then transfer the enhanced art as a separate encrypted content update. If `story.transfer.enc` already exists, move it to a **new protected backup filename** first; never overwrite your only backup. From the local application root:
+
+```powershell
+php artisan gift:story:export storage/app/private/story.cinematic.json --check
+php artisan gift:story:export storage/app/private/story.cinematic.json
+```
+
+Enter a new 32+ random ASCII-character transfer passphrase at the hidden prompts and save it separately. The resulting package is still `storage/app/private/story.transfer.enc`. Transfer only that encrypted package using the same restricted temporary-file/Base64 console procedure used for the original import. For this intentional artwork update, use the existing importer with **--replace** in the same Cloud interactive console session:
+
+```sh
+php artisan gift:story:import "$package" --encrypted --force --replace
+php artisan gift:production-check --require-story
+```
+
+Here `$package` is the restricted temporary file created by that transfer procedure. Verify its SHA-256 against the local encrypted package before import and remove the temporary file afterwards using the cleanup trap below. This replaces only the encrypted story record; it does not reset any database, change keys, touch login sessions or send email. The current writing is identical to the original writing, verified by tests. For rollback, the original protected `story.json` can be exported and deliberately re-imported using the same mechanism. Code can be deployed and rolled back independently of the artwork.
+
+For a **console-only transfer**, open the approved production environment's interactive console and run the following complete block first. It waits for encrypted Base64 input without echoing it. It imports only after a checksum match and removes its restricted temporary file on success, error or a catchable interruption. Forced termination cannot guarantee cleanup.
+
+```sh
+(
+  set -eu
+  umask 077
+  terminal_state=$(stty -g)
+  transfer_dir=$(mktemp -d /tmp/gift-import.XXXXXXXX)
+  package="$transfer_dir/story.transfer.enc"
+  cleanup() {
+    stty "$terminal_state" 2>/dev/null || true
+    rm -f -- "$package"
+    rmdir -- "$transfer_dir"
+  }
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' HUP TERM
+  printf 'Paste wrapped Base64, then press Ctrl+D on an empty line.\n'
+  stty -echo
+  base64 --decode > "$package"
+  stty "$terminal_state"
+  printf '\nPaste the local SHA-256 hash (64 characters): '
+  IFS= read -r expected_hash
+  case "$expected_hash" in ''|*[!0-9a-fA-F]*) exit 1 ;; esac
+  [ "${#expected_hash}" -eq 64 ]
+  printf '%s  %s\n' "$expected_hash" "$package" | sha256sum --check --status
+  printf 'Checksum verified. Importing the approved artwork update.\n'
+  php artisan gift:story:import "$package" --encrypted --force --replace
+  php artisan gift:production-check --require-story
+)
+```
+
+When that console is waiting, run these commands **locally in Windows PowerShell**. They encode only the encrypted package and copy wrapped Base64 to the clipboard without printing it:
+
+```powershell
+Set-Location 'C:\laragon\www\small-small-gift'
+$giftPackage = (Resolve-Path -LiteralPath 'storage/app/private/story.transfer.enc').Path
+(Get-FileHash -LiteralPath $giftPackage -Algorithm SHA256).Hash
+$giftBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($giftPackage), [Base64FormattingOptions]::InsertLineBreaks)
+Set-Clipboard -Value ($giftBase64.Replace("`r`n", "`n") + "`n")
+Remove-Variable giftBase64
+```
+
+Paste into the waiting Cloud console, press Ctrl+D on an empty line, enter the displayed local hash, then enter the transfer passphrase only at the importer's hidden prompt. Never put the passphrase on the shell command line or in a transcript. After completion, clear the clipboard locally with `Set-Clipboard -Value ''`. Keep your independent encrypted backup and verify the production gift with an allowlisted account. This flow needs no AWS CLI, bucket, extra service or application changes for transfer.
+
+For local review, use the existing email-link authentication flow; do not enable development email without approval. Reloading the story resets reading/game state. Check the hold gesture, pause/resume, scrolling, chapter navigation, all games, optional audio, reduced motion and the full letter on desktop and mobile before approving deployment.
 
 ## Git and build privacy — complete this before connecting Cloud
 
@@ -130,8 +203,9 @@ Back up the managed database and the matching production `APP_KEY` separately; b
 
 ```sh
 php artisan test
+npm test
 npm run build
 php vendor/bin/pint --test
 ```
 
-The tests use synthetic public-safe data, fake mail and temporary files. They cover ciphertext storage and exact roundtrips, import validation and overwrite protection, separate transfer encryption, wrong-passphrase rejection, private download import, secure production settings, missing-content failure, allowlists, expiry/replay, logout, rate limits and unauthenticated direct URLs. An optional local test additionally verifies every real memory and letter paragraph without printing it. CI runs against SQLite, PostgreSQL and MySQL using service databases and synthetic data; it never needs personal content or production credentials. Managed Cloud connectivity and real SMTP delivery must be verified later in the approved environment.
+The tests use synthetic public-safe data, fake mail and temporary files. They cover ciphertext storage and exact roundtrips, import validation and overwrite protection, separate transfer encryption, wrong-passphrase rejection, private download import, secure production settings, missing-content failure, allowlists, expiry/replay, logout, rate limits and unauthenticated direct URLs. JavaScript tests cover automatic progression, independent pause reasons, held pointers, manual scrolling, background tabs, reduced motion, chapter navigation, every game action and the final letter remaining open. Optional local tests additionally verify every real memory and letter paragraph, new artwork validity, unique layouts and absence of private writing/artwork in public bundles without printing content. CI runs against SQLite, PostgreSQL and MySQL using service databases and synthetic data; it never needs personal content or production credentials. Managed Cloud connectivity and real SMTP delivery must be verified in the approved environment.

@@ -2,67 +2,100 @@
 
 namespace Tests\Feature;
 
+use App\Support\StoryContent;
 use DOMDocument;
 use DOMXPath;
-use Illuminate\Support\Facades\View;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Tests\StoryFixture;
 use Tests\TestCase;
 
 class StoryPresentationTest extends TestCase
 {
-    public function test_private_local_presentation_matches_the_original_text_and_visual_structure(): void
+    use RefreshDatabase;
+
+    public function test_all_memories_use_distinct_compositions_and_keep_their_complete_text(): void
     {
-        $private = storage_path('app/private');
-        foreach (['story.json', 'gift.original.blade.php', 'interaction.original.blade.php', 'scene.original.blade.php'] as $file) {
-            if (! is_file($private.'/'.$file)) {
-                $this->markTestSkipped('Optional private originals are not present in CI.');
+        $this->withoutVite();
+        $story = StoryFixture::data();
+        app(StoryContent::class)->store(StoryFixture::json());
+        config(['gift.emails' => ['reader@example.com']]);
+        $response = $this->withSession(['gift_email' => 'reader@example.com'])->get('/gift')->assertOk();
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent(), LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new DOMXPath($document);
+        $frames = $xpath->query('//*[@data-frame]');
+        $this->assertCount(20, $frames);
+        $layouts = [];
+        foreach ($story['memories'] as $memory) {
+            $frame = $xpath->query('//*[@data-frame="'.$memory['id'].'"]')->item(0);
+            $this->assertNotNull($frame);
+            $layouts[] = $frame->getAttribute('data-layout');
+            $this->assertStringContainsString($memory['title'], $frame->textContent);
+            foreach ($memory['paragraphs'] as $paragraph) {
+                $this->assertStringContainsString($paragraph, $frame->textContent);
             }
         }
+        $this->assertCount(16, array_unique($layouts));
+        $this->assertCount(1, $xpath->query('//*[@data-frame="18" and @data-kind="letter"]'));
+        foreach ($story['letter'] as $paragraph) {
+            $response->assertSee($paragraph);
+        }
+        $response->assertSee('Pause automatic story')->assertSee('Browse all scenes')->assertSee('Finish the gift');
+    }
+
+    public function test_cinematic_content_preserves_all_original_writing_and_uses_valid_distinct_layered_art(): void
+    {
+        $originalPath = storage_path('app/private/story.json');
+        $updatedPath = storage_path('app/private/story.cinematic.json');
+        if (! is_file($originalPath) || ! is_file($updatedPath)) {
+            $this->markTestSkipped('Optional private local artwork is not present in CI.');
+        }
+        $original = json_decode(file_get_contents($originalPath), true, flags: JSON_THROW_ON_ERROR);
+        $updated = app(StoryContent::class)->decode(file_get_contents($updatedPath));
+        foreach (['version', 'memories', 'letter', 'copy', 'lists', 'chapter_titles'] as $key) {
+            $this->assertTrue($original[$key] === $updated[$key], 'An original writing section changed.');
+        }
+        $this->assertSame(2, $updated['artwork_revision']);
+        $this->assertCount(16, array_unique($updated['illustrations']));
+        foreach ($updated['illustrations'] as $id => $svg) {
+            $this->assertTrue($svg !== $original['illustrations'][$id], 'A scene was not illustrated anew.');
+            $this->assertTrue(str_contains($svg, 'eye-blink') && str_contains($svg, 'character-breath'), 'Animation layers missing.');
+        }
         $this->withoutVite();
-        $directory = $private.'/comparison-'.bin2hex(random_bytes(6));
-        mkdir($directory, 0700);
-        try {
-            foreach (['gift', 'interaction', 'scene'] as $name) {
-                $source = file_get_contents($private.'/'.$name.'.original.blade.php');
-                $source = str_replace(["@include('scene'", "@include('interaction'"], ["@include('baseline::scene'", "@include('baseline::interaction'"], $source);
-                file_put_contents($directory.'/'.$name.'.blade.php', $source);
+        $html = view('gift', ['story' => $updated])->render();
+        foreach ($updated['memories'] as $memory) {
+            foreach ($memory['paragraphs'] as $paragraph) {
+                $this->assertTrue(str_contains($html, e($paragraph)), 'An original memory paragraph is missing.');
             }
-            View::addNamespace('baseline', $directory);
-            $data = ['story' => json_decode(file_get_contents($private.'/story.json'), true, flags: JSON_THROW_ON_ERROR)];
-            $original = $this->presentation(view('baseline::gift', $data)->render());
-            $current = $this->presentation(view('gift', $data)->render());
-            $this->assertTrue($original['text'] === $current['text'], 'Rendered personal text changed.');
-            $this->assertTrue($original['structure'] === $current['structure'], 'Visual markup or illustrations changed.');
-        } finally {
-            foreach (['gift', 'interaction', 'scene'] as $name) {
-                @unlink($directory.'/'.$name.'.blade.php');
-            }
-            rmdir($directory);
+        }
+        foreach ($updated['letter'] as $paragraph) {
+            $this->assertTrue(str_contains($html, e($paragraph)), 'An original letter paragraph is missing.');
         }
     }
 
-    /** @return array{text: string, structure: array<int, array<string, mixed>>} */
-    private function presentation(string $html): array
+    public function test_public_bundles_do_not_contain_private_writing_or_personal_illustrations(): void
     {
-        $previous = libxml_use_internal_errors(true);
-        try {
-            $document = new DOMDocument;
-            $document->loadHTML('<?xml encoding="utf-8" ?>'.$html, LIBXML_NONET);
-            $xpath = new DOMXPath($document);
-            $structure = [];
-            foreach ($xpath->query('//*') as $element) {
-                $attributes = [];
-                foreach ($element->attributes as $attribute) {
-                    if (in_array($attribute->name, ['class', 'style', 'viewbox', 'd', 'fill', 'stroke', 'stroke-width', 'cx', 'cy', 'rx', 'ry', 'r', 'x', 'y', 'height', 'width', 'transform', 'patternunits', 'id', 'role', 'aria-labelledby'], true)) {
-                        $attributes[$attribute->name] = $attribute->value;
-                    }
+        $source = storage_path('app/private/story.cinematic.json');
+        if (! is_file($source) || ! is_dir(public_path('build'))) {
+            $this->markTestSkipped('Optional local content and built assets are required for the privacy audit.');
+        }
+        $story = json_decode(file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
+        $privateStrings = array_merge($story['letter'], array_values($story['copy']));
+        foreach ($story['memories'] as $memory) {
+            $privateStrings = array_merge($privateStrings, $memory['paragraphs']);
+        }
+        foreach (File::allFiles(public_path('build')) as $file) {
+            $asset = $file->getContents();
+            foreach ($privateStrings as $text) {
+                if (strlen($text) > 40) {
+                    $this->assertFalse(str_contains($asset, $text), 'Private writing found in a public asset.');
                 }
-                $structure[] = ['tag' => $element->tagName, 'attributes' => $attributes];
             }
-
-            return ['text' => preg_replace('/\s+/u', ' ', $document->textContent), 'structure' => $structure];
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
+            $this->assertFalse(str_contains($asset, 'cinema-caption-'), 'Personal illustration found in a public asset.');
         }
     }
 }

@@ -114,8 +114,7 @@ class StoryStorageTest extends TestCase
             $package = file_get_contents($directory.'/app/private/story.transfer.enc');
             $this->assertSame(StoryFixture::json(), app(StoryTransfer::class)->decrypt($package, $passphrase));
             $this->artisan('gift:story:export', ['path' => $this->path])
-                ->expectsQuestion('New transfer passphrase (24+ bytes, hidden; save it separately)', $passphrase)
-                ->expectsQuestion('Confirm transfer passphrase (hidden)', $passphrase)->assertFailed();
+                ->expectsOutputToContain('Export failed [OUTPUT_EXISTS]')->assertFailed();
             $this->assertSame($package, file_get_contents($directory.'/app/private/story.transfer.enc'));
         } finally {
             $this->app->useStoragePath($originalStorage);
