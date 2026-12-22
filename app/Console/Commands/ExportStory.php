@@ -125,7 +125,7 @@ class ExportStory extends Command
                 'SOURCE_SIZE' => 'Source exceeds the 2,000,000-byte limit.',
                 'SOURCE_JSON' => 'Source must be valid UTF-8 JSON without a byte-order mark. No source bytes were printed.',
                 'DEPENDENCIES' => 'This PHP CLI requires DOM, OpenSSL with AES-256-CBC, hash/PBKDF2 and random_bytes. Run php -m and verify the Laragon CLI PHP selection.',
-                'SOURCE_SCHEMA' => 'Source does not match the complete version-1 story schema, or an illustration is invalid. Required content includes 16 memories, the letter, interface copy, lists, chapter titles and 16 permitted SVGs. No field values were printed.',
+                'SOURCE_SCHEMA' => 'Source does not match the complete version-1 story schema, or an illustration is invalid. Required content includes 16 or 17 memories, the letter, interface copy, lists, chapter titles and one permitted SVG per memory. No field values were printed.',
                 'HIDDEN_INPUT' => 'Secure hidden input was unavailable, empty or cancelled. Use an interactive Laragon PowerShell/CMD terminal and retry; do not pipe input or use --no-interaction. Verify Symfony Console\'s bundled hiddeninput.exe and shell_exec are available. Visible input fallback is disabled.',
                 'PASSPHRASE_LENGTH' => 'Transfer passphrase must contain 24–1024 bytes. Use 32+ random ASCII characters saved separately. No input was printed; no package was created.',
                 'PASSPHRASE_MISMATCH' => 'The two transfer passphrases do not match. Retry with the same value. Neither value was printed; no package was created.',

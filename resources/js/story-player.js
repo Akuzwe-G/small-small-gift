@@ -81,7 +81,7 @@ export function createJourney() {
             this.manualPaused = this.reducedMotion;
             this.frames = Array.from(this.$root.querySelectorAll('[data-frame]')).map(element => ({
                 title: element.querySelector('h1,h2')?.textContent.trim() || 'A little story',
-                kind: element.dataset.kind, mood: element.dataset.mood,
+                kind: element.dataset.kind, mood: element.dataset.mood, night: element.dataset.theme === 'night',
                 duration: readingDuration(Array.from(element.querySelectorAll('[data-reading-copy]')).map(node => node.textContent).join(' ').trim().split(/\s+/u).length, element.dataset.mood, element.dataset.kind),
             }));
             clock.reset(this.frames[0]?.duration);
@@ -98,8 +98,8 @@ export function createJourney() {
             listen(window, 'pointerup', () => { this.holding = false; });
             listen(window, 'pointercancel', () => { this.holding = false; });
             listen(window, 'scroll', () => this.measureReading(), { passive: true });
-            listen(window, 'wheel', () => { if (this.opened && this.index < 18) this.engage(); }, { passive: true });
-            listen(window, 'touchmove', () => { if (this.opened && this.index < 18) this.engage(); }, { passive: true });
+            listen(window, 'wheel', () => { if (this.opened && !this.isFinal) this.engage(); }, { passive: true });
+            listen(window, 'touchmove', () => { if (this.opened && !this.isFinal) this.engage(); }, { passive: true });
             listen(window, 'resize', () => this.measureReading(), { passive: true });
             listen(window, 'pagehide', () => soundscape.suspend());
             const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -110,7 +110,7 @@ export function createJourney() {
                 if (now - lastPaint > 90) {
                     this.progress = clock.progress;
                     this.measureReading();
-                    if (!this.paused && !this.reducedMotion && this.index < 18) {
+                    if (!this.paused && !this.reducedMotion && !this.isFinal) {
                         const end = this.$root.querySelector(`[data-frame="${this.index}"] [data-reading-end]`);
                         if (end) {
                             const distance = Math.max(0, end.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 125);
@@ -132,10 +132,12 @@ export function createJourney() {
             clearTimeout(transitionTimer); clearTimeout(confettiTimer);
             listeners.forEach(remove => remove()); soundscape?.destroy();
         },
-        get paused() { return !this.opened || this.entering || this.manualPaused || this.holding || this.interactionPaused || this.tabHidden || this.index >= 18 || Boolean(this.$refs?.contents?.open); },
+        get isFinal() { return ['letter', 'closing'].includes(this.frames[this.index]?.kind); },
+        get letterIndex() { return this.frames.findIndex(frame => frame.kind === 'letter'); },
+        get paused() { return !this.opened || this.entering || this.manualPaused || this.holding || this.interactionPaused || this.tabHidden || this.isFinal || Boolean(this.$refs?.contents?.open); },
         get status() {
             if (!this.opened) return 'A little mystery, waiting for you.';
-            if (this.index >= 18) return 'Stay as long as you like.';
+            if (this.isFinal) return 'Stay as long as you like.';
             if (this.interactionPaused) return 'Paused for you. Resume when you are ready.';
             if (this.manualPaused) return 'Paused. Your story, your pace.';
             if (this.holding) return 'Holding this moment.';
@@ -179,9 +181,9 @@ export function createJourney() {
             });
             if (manual) this.chime();
         },
-        next(manual = true) { if (this.index < 18) this.go(this.index + 1, manual); },
+        next(manual = true) { if (!this.isFinal) this.go(this.index + 1, manual); },
         previous() { this.go(this.index - 1); },
-        finish() { this.go(19); },
+        finish() { this.go(this.frames.findIndex(frame => frame.kind === 'closing')); },
         showContents() { this.$refs.contents.showModal(); clock.previous = null; },
         key(event) {
             if (isInteractive(event.target) || this.$refs.contents.open || !this.opened) return;

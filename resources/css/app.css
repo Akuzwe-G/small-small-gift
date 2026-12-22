@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './cinema.css';
 @import './responsive.css';
+@import './bookshelf.css';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @theme { --font-sans: ui-sans-serif, system-ui, sans-serif; }

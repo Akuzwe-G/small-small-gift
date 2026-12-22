@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadingClock, readingDuration, createJourney, isInteractive } from '../../resources/js/story-player.js';
 
-function harness(t, { reduced = false, bottom = 500 } = {}) {
+function harness(t, { reduced = false, bottom = 500, memoryCount = 16 } = {}) {
     const original = { window: globalThis.window, document: globalThis.document, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
     const media = Object.assign(new EventTarget(), { matches: reduced });
     const document = Object.assign(new EventTarget(), { hidden: false });
@@ -19,8 +19,8 @@ function harness(t, { reduced = false, bottom = 500 } = {}) {
         cancelAnimationFrame: () => { callback = null; }, scrollTo() {},
     });
     Object.assign(globalThis, { window, document, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id) });
-    const frames = Array.from({ length: 20 }, (_, index) => ({
-        dataset: { kind: index === 0 ? 'opening' : index === 17 ? 'assessment' : index === 18 ? 'letter' : index === 19 ? 'closing' : 'memory', mood: [7, 11, 15, 16, 18].includes(index) ? 'tender' : 'thoughtful' },
+    const frames = Array.from({ length: memoryCount + 4 }, (_, index) => ({
+        dataset: { kind: index === 0 ? 'opening' : index === memoryCount + 1 ? 'assessment' : index === memoryCount + 2 ? 'letter' : index === memoryCount + 3 ? 'closing' : 'memory', mood: [7, 11, 15, 16, memoryCount + 2].includes(index) ? 'tender' : 'thoughtful' },
         querySelector: () => ({ textContent: `Fixture scene ${index}` }),
         querySelectorAll: () => [{ textContent: 'word '.repeat(index === 13 ? 250 : 70) }],
     }));
@@ -159,4 +159,16 @@ test('sound stays off without a gesture and teardown removes animation and liste
     h.document.hidden = true; h.document.dispatchEvent(new Event('visibilitychange'));
     assert.equal(h.journey.tabHidden, false);
     assert.equal(h.timers.size, 0);
+});
+
+test('an added reading chapter does not become a final scene or break letter navigation', t => {
+    const h = harness(t, { memoryCount: 17 }); h.start();
+    assert.equal(h.journey.frames.length, 21);
+    h.journey.go(17); h.settle(); assert.equal(h.journey.isFinal, false);
+    h.tick(45000); assert.equal(h.journey.index, 18);
+    h.settle(); h.tick(45000); assert.equal(h.journey.index, 19);
+    h.settle(); assert.equal(h.journey.letterIndex, 19);
+    h.journey.letterOpen = true; h.tick(600000); assert.equal(h.journey.index, 19);
+    h.journey.next(); assert.equal(h.journey.index, 19);
+    h.journey.finish(); h.settle(); assert.equal(h.journey.index, 20);
 });

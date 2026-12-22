@@ -25,21 +25,29 @@ class StoryContent
         if (! is_array($story)) {
             throw new InvalidArgumentException('Invalid story package.');
         }
+        $memoryCount = is_array($story['memories'] ?? null) ? count($story['memories']) : 0;
+        if (! in_array($memoryCount, [16, 17], true)) {
+            throw new InvalidArgumentException('Invalid story package.');
+        }
 
         $rules = [
             'version' => ['required', 'integer', 'in:1'],
-            'memories' => ['required', 'array', 'size:16'],
-            'memories.*.id' => ['required', 'integer', 'distinct', 'between:1,16'],
+            'memories' => ['required', 'array', 'size:'.$memoryCount],
+            'memories.*.id' => ['required', 'integer', 'distinct', 'between:1,'.$memoryCount],
             'memories.*.title' => ['required', 'string'],
             'memories.*.paragraphs' => ['required', 'array', 'min:1'],
             'memories.*.paragraphs.*' => ['required', 'string'],
+            'memories.*.reference' => ['sometimes', 'array:title,label,url'],
+            'memories.*.reference.title' => ['required_with:memories.*.reference', 'string', 'max:255'],
+            'memories.*.reference.label' => ['required_with:memories.*.reference', 'string', 'max:255'],
+            'memories.*.reference.url' => ['required_with:memories.*.reference', 'string', 'max:2048', 'regex:#^https://drive\\.google\\.com/file/d/[A-Za-z0-9_-]+/view(?:\\?[^\\s"<>]*)?$#D'],
             'letter' => ['required', 'array', 'min:1'],
             'letter.*' => ['required', 'string'],
             'copy' => ['required', 'array'],
             'copy.*' => ['required', 'string'],
             'chapter_titles' => ['required', 'array', 'size:3'],
             'chapter_titles.*' => ['required', 'string'],
-            'illustrations' => ['required', 'array', 'size:16'],
+            'illustrations' => ['required', 'array', 'size:'.$memoryCount],
             'illustrations.*' => ['required', 'string'],
             'lists.metrics' => ['required', 'array', 'size:8'],
             'lists.metrics.*' => ['required', 'integer', 'between:0,100'],
@@ -54,7 +62,7 @@ class StoryContent
         foreach (range(1, 3) as $id) {
             $rules['chapter_titles.'.$id] = ['required', 'string'];
         }
-        foreach (range(1, 16) as $id) {
+        foreach (range(1, $memoryCount) as $id) {
             $rules['illustrations.'.$id] = ['required', 'string'];
         }
         if (Validator::make($story, $rules)->fails()) {
