@@ -49,5 +49,5 @@
 @break
 @endswitch
 @if($memory['id'] === 17)
-<div class="bookshelf-stage"><div class="book-portrait">@include('scene',['scene'=>17,'caption'=>$memory['title']])</div><div class="book-margin">@include('memory-prose')@if(isset($memory['reference']))<div class="book-reference" data-interactive @pointerdown="engage()"><a href="{{ $memory['reference']['url'] }}" target="_blank" rel="noopener noreferrer" @click="engage()">{{ $memory['reference']['label'] }} <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a></div>@endif<div data-reading-end></div></div></div>
+<div class="bookshelf-stage"><div class="book-portrait"><img class="book-cover" src="{{ asset('images/reading-cover.png') }}" alt="Front cover of the book" width="561" height="813" decoding="async"></div><div class="book-margin">@include('memory-prose')<div data-reading-end></div></div></div>
 @endif

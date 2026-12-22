@@ -7,7 +7,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use InvalidArgumentException;
 use Tests\StoryFixture;
 use Tests\TestCase;
 
@@ -23,7 +22,6 @@ class ReadingChapterTest extends TestCase
             'id' => 17,
             'title' => 'Private fixture reading chapter',
             'paragraphs' => ['A private fixture paragraph about a meaningful book.'],
-            'reference' => ['title' => 'Fixture book', 'label' => 'Open fixture book', 'url' => 'https://drive.google.com/file/d/fixture-reference-17/view'],
         ];
         $story['illustrations'][17] = $story['illustrations'][1];
 
@@ -50,8 +48,10 @@ class ReadingChapterTest extends TestCase
             ->assertSee('data-frame="18" data-kind="assessment"', false)
             ->assertSee('data-frame="19" data-kind="letter"', false)
             ->assertSee('data-frame="20" data-kind="closing"', false)
-            ->assertSee('rel="noopener noreferrer"', false)
-            ->assertSee('Open fixture book');
+            ->assertSee('images/reading-cover.png', false)
+            ->assertSee('Front cover of the book')
+            ->assertDontSee('Open fixture book')
+            ->assertDontSee('https://drive.google.com/file/d/fixture-reference-17/view', false);
         foreach ($story['letter'] as $paragraph) {
             $response->assertSee($paragraph);
         }
@@ -65,18 +65,17 @@ class ReadingChapterTest extends TestCase
         $this->assertCount(16, app(StoryContent::class)->decode(StoryFixture::json())['memories']);
     }
 
-    public function test_reference_links_cannot_execute_scripts_or_point_to_an_unexpected_host(): void
+    public function test_the_book_is_a_static_cover_without_a_pdf_embed_or_book_backend(): void
     {
-        foreach (['javascript:alert(1)', 'http://drive.google.com/file/d/fixture/view', 'https://untrusted.example/file/d/fixture/view', 'https://drive.google.com.untrusted.example/file/d/fixture/view'] as $url) {
-            $story = $this->expandedStory();
-            $story['memories'][16]['reference']['url'] = $url;
-            try {
-                app(StoryContent::class)->decode(json_encode($story));
-                $this->fail('An unsafe reference URL was accepted.');
-            } catch (InvalidArgumentException) {
-                $this->addToAssertionCount(1);
-            }
-        }
+        $this->withoutVite();
+        $story = $this->expandedStory();
+        $html = view('gift', ['story' => $story])->render();
+        $this->assertStringContainsString('images/reading-cover.png', $html);
+        $this->assertStringNotContainsString('<iframe', $html);
+        $this->assertStringNotContainsString('drive.google.com', $html);
+        $this->assertStringNotContainsString('application/pdf', $html);
+        $this->assertArrayNotHasKey('reference', $story['memories'][16]);
+        $this->assertArrayNotHasKey('pdf', $story['memories'][16]);
     }
 
     public function test_the_private_release_preserves_original_memories_and_letter(): void
