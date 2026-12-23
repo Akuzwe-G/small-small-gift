@@ -63,6 +63,12 @@ class ReadingChapterTest extends TestCase
     public function test_existing_sixteen_memory_packages_are_still_valid(): void
     {
         $this->assertCount(16, app(StoryContent::class)->decode(StoryFixture::json())['memories']);
+        $this->withoutVite();
+        $html = view('gift', ['story' => StoryFixture::data()])->render();
+        $this->assertStringContainsString('data-frame="8" data-kind="memory" data-theme="day" data-mood="tender" data-layout="bookshelf"', $html);
+        $this->assertStringContainsString('Read KWIGIRA', $html);
+        $this->assertStringContainsString('go(8)">08 · KWIGIRA', $html);
+        $this->assertSame(1, substr_count($html, 'data-layout="bookshelf"'));
     }
 
     public function test_the_book_is_a_static_cover_without_a_pdf_embed_or_book_backend(): void
@@ -72,7 +78,7 @@ class ReadingChapterTest extends TestCase
         $html = view('gift', ['story' => $story])->render();
         $this->assertStringContainsString('images/reading-cover.png', $html);
         $this->assertStringNotContainsString('<iframe', $html);
-        $this->assertStringNotContainsString('drive.google.com', $html);
+        $this->assertStringContainsString('https://drive.google.com/file/d/1QMB6dSD7OZRRBHV7GLldyg7bipc5mlkR/view?usp=sharing', $html);
         $this->assertStringNotContainsString('application/pdf', $html);
         $this->assertArrayNotHasKey('reference', $story['memories'][16]);
         $this->assertArrayNotHasKey('pdf', $story['memories'][16]);

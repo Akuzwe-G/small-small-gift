@@ -49,5 +49,5 @@
 @break
 @endswitch
 @if($memory['id'] === 17)
-<div class="bookshelf-stage"><div class="book-portrait"><img class="book-cover" src="{{ asset('images/reading-cover.png') }}" alt="Front cover of the book" width="561" height="813" decoding="async"></div><div class="book-margin">@include('memory-prose')<div data-reading-end></div></div></div>
+<div class="bookshelf-stage"><div class="book-portrait"><a href="https://drive.google.com/file/d/1QMB6dSD7OZRRBHV7GLldyg7bipc5mlkR/view?usp=sharing" target="_blank" rel="noopener noreferrer" aria-label="Open KWIGIRA on Google Drive (new tab)"><img class="book-cover" src="{{ asset('images/reading-cover.png') }}" alt="Front cover of the book" width="561" height="813" decoding="async"></a></div><div class="book-margin">@include('memory-prose')<a class="book-reference" href="https://drive.google.com/file/d/1QMB6dSD7OZRRBHV7GLldyg7bipc5mlkR/view?usp=sharing" target="_blank" rel="noopener noreferrer">Read KWIGIRA ↗</a><div data-reading-end></div></div></div>
 @endif

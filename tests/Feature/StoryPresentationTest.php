@@ -28,10 +28,11 @@ class StoryPresentationTest extends TestCase
         libxml_use_internal_errors($previous);
         $xpath = new DOMXPath($document);
         $frames = $xpath->query('//*[@data-frame]');
-        $this->assertCount(20, $frames);
+        $this->assertCount(21, $frames);
         $layouts = [];
         foreach ($story['memories'] as $memory) {
-            $frame = $xpath->query('//*[@data-frame="'.$memory['id'].'"]')->item(0);
+            $position = $memory['id'] > 7 ? $memory['id'] + 1 : $memory['id'];
+            $frame = $xpath->query('//*[@data-frame="'.$position.'"]')->item(0);
             $this->assertNotNull($frame);
             $layouts[] = $frame->getAttribute('data-layout');
             $this->assertStringContainsString($memory['title'], $frame->textContent);
@@ -40,7 +41,7 @@ class StoryPresentationTest extends TestCase
             }
         }
         $this->assertCount(16, array_unique($layouts));
-        $this->assertCount(1, $xpath->query('//*[@data-frame="18" and @data-kind="letter"]'));
+        $this->assertCount(1, $xpath->query('//*[@data-frame="19" and @data-kind="letter"]'));
         foreach ($story['letter'] as $paragraph) {
             $response->assertSee($paragraph);
         }

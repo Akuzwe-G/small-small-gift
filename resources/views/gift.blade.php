@@ -1,7 +1,14 @@
 @extends('layout')
 @section('content')
 @php
-    $memoryCount = count($story['memories']);
+    $bookMemory = collect($story['memories'])->firstWhere('id', 17) ?? [
+        'id' => 17,
+        'title' => 'KWIGIRA',
+        'paragraphs' => ['A program for teenagers & early twenties.'],
+    ];
+    $memories = collect($story['memories'])->reject(fn ($memory) => $memory['id'] === 17)->values();
+    $memories->splice(7, 0, [$bookMemory]);
+    $memoryCount = $memories->count();
     $assessmentIndex = $memoryCount + 1;
     $letterIndex = $memoryCount + 2;
     $closingIndex = $memoryCount + 3;
@@ -18,12 +25,12 @@
         @php
             $sets = [1=>['delivery','thoughtful','rise'],2=>['timeline','thoughtful','pan'],3=>['rivalry','playful','split'],4=>['notebook','thoughtful','page'],5=>['constellation','playful','orbit'],6=>['receipt','playful','drop'],7=>['butterfly','tender','iris'],8=>['journey','playful','pan'],9=>['birthday','playful','pop'],10=>['truth','quiet','ink'],11=>['airmail','tender','page'],12=>['greenhouse','thoughtful','grow'],13=>['ledger','playful','drop'],14=>['workbench','thoughtful','split'],15=>['building','tender','rise'],16=>['starlight','tender','iris'],17=>['bookshelf','tender','page']];
         @endphp
-        @foreach($story['memories'] as $memory)
+        @foreach($memories as $memory)
             @php
                 [$layout,$mood,$cut] = $sets[$memory['id']];
             @endphp
-            <section data-frame="{{ $memory['id'] }}" data-kind="memory" data-theme="{{ in_array($memory['id'], [7,16]) ? 'night' : 'day' }}" data-mood="{{ $mood }}" data-layout="{{ $layout }}" data-cut="{{ $cut }}" class="film-scene memory-scene scene-{{ $layout }}" :class="{'is-active': index === {{ $memory['id'] }}}" x-cloak x-show="index === {{ $memory['id'] }}" :inert="index !== {{ $memory['id'] }}">
-                <div class="scene-counter" aria-hidden="true">{{ str_pad($memory['id'],2,'0',STR_PAD_LEFT) }}<span>/ {{ $memoryCount }} little memories</span></div>
+            <section data-frame="{{ $loop->iteration }}" data-kind="memory" data-theme="{{ in_array($memory['id'], [7,16]) ? 'night' : 'day' }}" data-mood="{{ $mood }}" data-layout="{{ $layout }}" data-cut="{{ $cut }}" class="film-scene memory-scene scene-{{ $layout }}" :class="{'is-active': index === {{ $loop->iteration }}}" x-cloak x-show="index === {{ $loop->iteration }}" :inert="index !== {{ $loop->iteration }}">
+                <div class="scene-counter" aria-hidden="true">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }}<span>/ {{ $memoryCount }} little memories</span></div>
                 @include('memory-layout')
             </section>
         @endforeach
@@ -40,7 +47,7 @@
         <section data-frame="{{ $closingIndex }}" data-kind="closing" data-mood="tender" data-cut="iris" class="film-scene ending-scene" :class="{'is-active': index === {{ $closingIndex }}}" x-cloak x-show="index === {{ $closingIndex }}" :inert="index !== {{ $closingIndex }}"><div class="winter-tree" aria-hidden="true"><span>✧</span><i></i><i></i><i></i><b></b></div><div class="ending-portrait">@include('scene',['scene'=>16,'caption'=>$story['copy']['text_005'],'instance'=>'closing'])</div><h2 class="scene-title" tabindex="-1">{{ $story['copy']['text_047'] }}<br><em>{{ $story['copy']['text_048'] }}</em></h2><p>{{ $story['copy']['text_049'] }}</p><p class="handnote">{{ $story['copy']['text_050'] }}<br>{{ $story['copy']['text_051'] }}</p><div class="ending-actions"><button @click="go(1)">{{ $story['copy']['text_052'] }}</button><button @click="letterOpen = true; go(letterIndex)">{{ $story['copy']['text_053'] }}</button><form method="post" action="{{ route('logout') }}">@csrf<button class="quiet-button">{{ $story['copy']['text_054'] }}</button></form></div></section>
     </main>
     <nav class="story-controls" aria-label="Story playback" x-cloak x-show="opened"><div class="playback-progress" role="progressbar" aria-label="Current scene reading progress" :aria-valuenow="Math.round(progress*100)" aria-valuemin="0" aria-valuemax="100"><span :style="{transform: 'scaleX(' + progress + ')'}"></span></div><button @click="previous()" :disabled="index === 0" aria-label="Previous scene">←</button><button class="pause-control" @click="togglePause()" :aria-pressed="manualPaused || interactionPaused" :disabled="isFinal" :aria-label="manualPaused || interactionPaused ? 'Resume automatic story' : 'Pause automatic story'"><span x-text="manualPaused || interactionPaused ? '▶ Resume' : 'Ⅱ Pause'"></span></button><div class="playback-caption"><span class="playback-scene" x-text="String(index + 1).padStart(2, '0') + ' / ' + frames.length"></span><span class="playback-status" x-text="status"></span></div><button @click="showContents()" aria-label="Browse all scenes">☷ <span class="control-label">Chapters</span></button><button @click="next()" :disabled="isFinal" aria-label="Next scene">→</button></nav>
-    <dialog x-ref="contents" class="story-contents" aria-labelledby="contents-title" @click="if ($event.target === $refs.contents) $refs.contents.close()"><div class="contents-paper"><div class="contents-top"><span class="eyebrow" id="contents-title">THE LITTLE STORYBOOK</span><button @click="$refs.contents.close()" aria-label="Close chapter browser">✕</button></div><ol><li><button @click="go(0)">00 · The beginning</button></li>@foreach($story['memories'] as $memory)<li><button @click="go({{ $memory['id'] }})">{{ str_pad($memory['id'],2,'0',STR_PAD_LEFT) }} · {{ $memory['title'] }}</button></li>@endforeach<li><button @click="go({{ $assessmentIndex }})">{{ $assessmentIndex }} · {{ $story['copy']['text_029'] }}</button></li><li><button @click="go(letterIndex)">{{ $letterIndex }} · {{ $story['copy']['text_045'] }}</button></li></ol></div></dialog>
+    <dialog x-ref="contents" class="story-contents" aria-labelledby="contents-title" @click="if ($event.target === $refs.contents) $refs.contents.close()"><div class="contents-paper"><div class="contents-top"><span class="eyebrow" id="contents-title">THE LITTLE STORYBOOK</span><button @click="$refs.contents.close()" aria-label="Close chapter browser">✕</button></div><ol><li><button @click="go(0)">00 · The beginning</button></li>@foreach($memories as $memory)<li><button @click="go({{ $loop->iteration }})">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }} · {{ $memory['title'] }}</button></li>@endforeach<li><button @click="go({{ $assessmentIndex }})">{{ $assessmentIndex }} · {{ $story['copy']['text_029'] }}</button></li><li><button @click="go(letterIndex)">{{ $letterIndex }} · {{ $story['copy']['text_045'] }}</button></li></ol></div></dialog>
     <div class="confetti" x-show="confetti" aria-hidden="true"><template x-for="n in 28"><i :style="{'--n':n}"></i></template></div>
     <noscript><p class="script-notice">This animated story needs JavaScript. All memories and the letter are available in the reading view below.</p><style>.film-scene{display:block!important;opacity:1!important}.gift-cover,.story-controls,.sealed-envelope{display:none!important}.personal-letter,.prologue-reveal{display:block!important}[inert]{pointer-events:auto}</style></noscript>
 </div>
